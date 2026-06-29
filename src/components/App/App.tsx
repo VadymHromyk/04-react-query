@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchMovies } from "../../services/movieService";
 import SearchBar from "../SearchBar/SearchBar";
 import type { Movie } from "../../types/movie";
@@ -11,6 +11,9 @@ import ReactPaginateModule from "react-paginate";
 import type { ReactPaginateProps } from "react-paginate";
 import type { ComponentType } from "react";
 import css from "./App.module.css";
+import toast, { Toaster } from "react-hot-toast";
+
+const notify = () => toast("No movies found for your request.");
 
 type ModuleWithDefault<T> = { default: T };
 
@@ -25,12 +28,18 @@ function App() {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isSuccess } = useQuery({
     queryKey: ["movie", query, currentPage],
     queryFn: () => fetchMovies(query, currentPage),
     enabled: query !== "",
     placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    if (isSuccess && data?.results?.length === 0) {
+      notify();
+    }
+  }, [data?.results?.length, isSuccess]);
 
   const handleSelectMovie = (movie: Movie) => {
     setSelectedMovie(movie);
@@ -40,9 +49,14 @@ function App() {
     setSelectedMovie(null);
   };
 
+  const handleOnSubmit = (query: string) => {
+    setCurrentPage(1);
+    setQuery(query);
+  };
+
   return (
     <>
-      <SearchBar onSubmit={setQuery} />
+      <SearchBar onSubmit={handleOnSubmit} />
       {data && data.total_pages > 1 && (
         <ReactPaginate
           pageCount={
@@ -68,6 +82,7 @@ function App() {
       {selectedMovie && (
         <MovieModal movie={selectedMovie} onClose={closeModal} />
       )}
+      <Toaster />
     </>
   );
 }
